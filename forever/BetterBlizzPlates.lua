@@ -137,6 +137,14 @@ local defaultSettings = {
     hpHeightFriendly = 4 * 2.7,--tonumber(GetCVar("NamePlateVerticalScale")),
     hpHeightSelf = 4 * 2.7,--tonumber(GetCVar("NamePlateVerticalScale")),
     hpHeightSelfMana = 4 * 2.7,--tonumber(GetCVar("NamePlateVerticalScale")),
+    hpHeightTargetOn = false,
+    hpHeightTarget = 4 * 2.7,
+    hpHeightFocusOn = false,
+    hpHeightFocus = 4 * 2.7,
+    hpHeightPartyOn = false,
+    hpHeightParty = 4 * 2.7,
+    hpHeightNonTargetOn = false,
+    hpHeightNonTarget = 4 * 2.7,
     classicCastbar = false,
     castBarBorder = false,
     hideLevelFrame = false,
@@ -271,6 +279,7 @@ local defaultSettings = {
     guildNameNoBrackets = false,
     guildNameUnderName = false,
     guildNameUnderNameNoMove = false,
+    guildNameAlign = "CENTER",
     guildNameOutline = "OUTLINE",
     useCustomTextureForFriendly = true,
     -- Nameplate Border
@@ -2111,6 +2120,10 @@ function BBP.FollowBlizzardSize()
     ScaleSetting(db, "nameplateGeneralHpHeight", v)
     ScaleSetting(db, "hpHeightEnemy", v)
     ScaleSetting(db, "hpHeightFriendly", v)
+    ScaleSetting(db, "hpHeightTarget", v)
+    ScaleSetting(db, "hpHeightFocus", v)
+    ScaleSetting(db, "hpHeightParty", v)
+    ScaleSetting(db, "hpHeightNonTarget", v)
     ScaleSetting(db, "castBarHeight", v)
     ScaleSetting(db, "friendlyCastBarHeight", v)
     ScaleSetting(db, "nameplateBoxHeight", NamePlateDriverFrame:GetNamePlateHeight(style, to) / NamePlateDriverFrame:GetNamePlateHeight(style, from))
@@ -2120,7 +2133,7 @@ function BBP.FollowBlizzardSize()
     end
     BBP.RefreshSliders({
         nameplateEnemyWidth = true, nameplateFriendlyWidth = true, nameplateGeneralHpHeight = true,
-        hpHeightEnemy = true, hpHeightFriendly = true, castBarHeight = true, friendlyCastBarHeight = true,
+        hpHeightEnemy = true, hpHeightFriendly = true, hpHeightTarget = true, hpHeightFocus = true, hpHeightParty = true, hpHeightNonTarget = true, castBarHeight = true, friendlyCastBarHeight = true,
         nameplateBoxHeight = true, customFontSize = true,
     })
     RefreshNpLook()
@@ -2875,6 +2888,10 @@ local function InitializeNameplateSettings(frame)
             frame.BetterBlizzPlates.config.hpHeightFriendly = BetterBlizzPlatesDB.hpHeightFriendly
             frame.BetterBlizzPlates.config.hpHeightSelf = BetterBlizzPlatesDB.hpHeightSelf
             frame.BetterBlizzPlates.config.hpHeightSelfMana = BetterBlizzPlatesDB.hpHeightSelfMana
+            frame.BetterBlizzPlates.config.hpHeightTarget = BetterBlizzPlatesDB.hpHeightTargetOn and BetterBlizzPlatesDB.hpHeightTarget or nil
+            frame.BetterBlizzPlates.config.hpHeightFocus = BetterBlizzPlatesDB.hpHeightFocusOn and BetterBlizzPlatesDB.hpHeightFocus or nil
+            frame.BetterBlizzPlates.config.hpHeightParty = BetterBlizzPlatesDB.hpHeightPartyOn and BetterBlizzPlatesDB.hpHeightParty or nil
+            frame.BetterBlizzPlates.config.hpHeightNonTarget = BetterBlizzPlatesDB.hpHeightNonTargetOn and BetterBlizzPlatesDB.hpHeightNonTarget or nil
         end
     end
     return frame.BetterBlizzPlates.config
@@ -3204,7 +3221,22 @@ local function AdjustHealthBarHeight(frame)
     end
 
     if BetterBlizzPlatesDB.changeHealthbarHeight then
-        if isEnemy(frame.unit) then
+        -- Priority: Target > Focus > Party/Raid member > Non-Target (only while a target exists) > Enemy/Friendly
+        local unit = frame.unit
+        local height
+        if config.hpHeightTarget and UnitIsUnit(unit, "target") then
+            height = config.hpHeightTarget
+        elseif config.hpHeightFocus and UnitIsUnit(unit, "focus") then
+            height = config.hpHeightFocus
+        elseif config.hpHeightParty and (UnitInParty(unit) or UnitInRaid(unit)) then
+            height = config.hpHeightParty
+        elseif config.hpHeightNonTarget and UnitExists("target") and not UnitIsUnit(unit, "target") then
+            height = config.hpHeightNonTarget
+        end
+
+        if height then
+            frame.HealthBarsContainer:SetHeight(height)
+        elseif isEnemy(frame.unit) then
             frame.HealthBarsContainer:SetHeight(config.hpHeightEnemy or 11)
         elseif not isEnemy(frame.unit) then
             frame.HealthBarsContainer:SetHeight(config.hpHeightFriendly or 11)
@@ -3228,6 +3260,26 @@ local function AdjustHealthBarHeight(frame)
     else
         frame.HealthBarsContainer:SetHeight(BetterBlizzPlatesDB.nameplateGeneralHpHeight or 16)
     end
+end
+
+BBP.AdjustHealthBarHeight = AdjustHealthBarHeight
+
+-- Re-evaluate height on every visible nameplate (used when target/focus/group changes)
+function BBP.UpdateAllHealthBarHeights()
+    if not BetterBlizzPlatesDB.changeHealthbarHeight then return end
+    for _, nameplate in pairs(C_NamePlate.GetNamePlates()) do
+        local frame = nameplate.UnitFrame
+        if frame then AdjustHealthBarHeight(frame) end
+    end
+end
+
+-- Party/raid membership can change while plates are visible
+do
+    local rosterFrame = CreateFrame("Frame")
+    rosterFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
+    rosterFrame:SetScript("OnEvent", function()
+        if BetterBlizzPlatesDB and BetterBlizzPlatesDB.hpHeightPartyOn then BBP.UpdateAllHealthBarHeights() end
+    end)
 end
 
 --#################################################################################################
@@ -3894,6 +3946,14 @@ function BBP.ResetToDefaultValue(slider, element)
             BetterBlizzPlatesDB.hpHeightSelfMana = 4 * 2.7--tonumber(GetCVar("NamePlateVerticalScale"))
         elseif element == "hpHeightEnemy" then
             BetterBlizzPlatesDB.hpHeightEnemy = 4 * 2.7--tonumber(GetCVar("NamePlateVerticalScale"))
+        elseif element == "hpHeightTarget" then
+            BetterBlizzPlatesDB.hpHeightTarget = 4 * 2.7
+        elseif element == "hpHeightFocus" then
+            BetterBlizzPlatesDB.hpHeightFocus = 4 * 2.7
+        elseif element == "hpHeightParty" then
+            BetterBlizzPlatesDB.hpHeightParty = 4 * 2.7
+        elseif element == "hpHeightNonTarget" then
+            BetterBlizzPlatesDB.hpHeightNonTarget = 4 * 2.7
         elseif element == "stackingHorizontalOffset" then
             BetterBlizzPlatesDB.stackingHorizontalOffset = defaultSettings.stackingHorizontalOffset
         elseif element == "stackingVerticalOffset" then

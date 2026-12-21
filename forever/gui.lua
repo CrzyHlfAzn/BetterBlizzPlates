@@ -1229,6 +1229,9 @@ local function CreateSlider(parent, label, minValue, maxValue, stepValue, elemen
                 elseif element == "hpHeightFriendly" then
                     BetterBlizzPlatesDB.hpHeightFriendly = value
                     BBP.RefreshAllNameplates()
+                elseif element == "hpHeightTarget" or element == "hpHeightFocus" or element == "hpHeightParty" or element == "hpHeightNonTarget" then
+                    BetterBlizzPlatesDB[element] = value
+                    BBP.RefreshAllNameplates()
                 -- elseif element == "hpHeightSelf" then
                 --     BetterBlizzPlatesDB.hpHeightSelf = value
                 --     BBP.ResizePRD()
@@ -2676,6 +2679,65 @@ function BBP.OpenPreMidnightBorderOptions(owner)
 
     local gap = CreateSlider(secondBorder, L["Second_Border_Gap"], 0, 5, 0.5, "preMidnightSecondBorderGap", nil, 150)
     gap:SetPoint("TOPLEFT", secondBorder, "BOTTOMLEFT", 19, -14)
+
+    popup:Show()
+end
+
+function BBP.OpenHpHeightOverrideOptions(owner)
+    local popup = BBP.hpHeightOverrides
+    if popup then
+        popup:SetShown(not popup:IsShown())
+        return
+    end
+    popup = CreateFrame("Frame", "BBPHpHeightOverridesFrame", UIParent, "DefaultPanelFlatTemplate")
+    BBP.hpHeightOverrides = popup
+    SetPopupOwner(popup, owner)
+    popup:SetSize(285, 331)
+    popup:SetPoint("CENTER")
+    popup:SetFrameStrata("FULLSCREEN_DIALOG")
+    popup:SetFrameLevel(550)
+    popup:SetIgnoreParentAlpha(true)
+    popup:SetTitle(L["Target_Focus_Heights"])
+    popup:EnableMouse(true)
+    popup:SetMovable(true)
+    popup:SetClampedToScreen(true)
+    popup:RegisterForDrag("LeftButton")
+    popup:SetScript("OnDragStart", popup.StartMoving)
+    popup:SetScript("OnDragStop", popup.StopMovingOrSizing)
+
+    popup.closeButton = CreateFrame("Button", nil, popup, "UIPanelCloseButton")
+    popup.closeButton:SetFrameLevel((popup.TitleContainer or popup):GetFrameLevel() + 10)
+    popup.closeButton:SetPoint("TOPRIGHT", popup, "TOPRIGHT", 0, 0)
+    popup.closeButton:SetScript("OnClick", function() popup:Hide() end)
+
+    popup.bg = popup:CreateTexture(nil, "BACKGROUND")
+    popup.bg:SetPoint("TOPLEFT", popup, "TOPLEFT", 7, -3)
+    popup.bg:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -3, 3)
+    popup.bg:SetColorTexture(0.08, 0.08, 0.08, 1)
+
+    local rows = {
+        { "hpHeightTargetOn",    "hpHeightTarget",    "Target_Height",     "Tooltip_Target_Height_Desc" },
+        { "hpHeightFocusOn",     "hpHeightFocus",     "Focus_Height",      "Tooltip_Focus_Height_Desc" },
+        { "hpHeightPartyOn",     "hpHeightParty",     "Party_Height",      "Tooltip_Party_Height_Desc" },
+        { "hpHeightNonTargetOn", "hpHeightNonTarget", "Non_Target_Height", "Tooltip_Non_Target_Height_Desc" },
+    }
+    local previousSlider
+    for _, row in ipairs(rows) do
+        local onKey, valueKey, labelKey, tipKey = unpack(row)
+        local box = CreateCheckbox(onKey, L[labelKey], popup)
+        if previousSlider then
+            box:SetPoint("TOPLEFT", previousSlider, "BOTTOMLEFT", -19, -14)
+        else
+            box:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -32)
+        end
+        CreateTooltipTwo(box, L[labelKey], L[tipKey])
+        local slider = CreateSlider(box, L[labelKey], 1, 35, 0.1, valueKey, nil, 150)
+        slider:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 19, -14)
+        local reset = CreateResetButton(slider, valueKey, popup)
+        CreateTooltipTwo(reset, L["Reset_To_Default"], L["Tooltip_Reset_To_Default_Desc"])
+        box:HookScript("OnClick", function(self) CheckAndToggleCheckboxes(self) end)
+        previousSlider = slider
+    end
 
     popup:Show()
 end
@@ -13895,7 +13957,7 @@ local function guiMisc()
         if not guildNameOptionsFrame then
             guildNameOptionsFrame = CreateFrame("Frame", "BBPGuildNameOptionsFrame", UIParent, "DefaultPanelFlatTemplate")
             SetPopupOwner(guildNameOptionsFrame, owner)
-            guildNameOptionsFrame:SetSize(250, 370)
+            guildNameOptionsFrame:SetSize(250, 395)
             guildNameOptionsFrame:SetPoint("CENTER")
             guildNameOptionsFrame:SetFrameStrata("FULLSCREEN_DIALOG")
             guildNameOptionsFrame:SetFrameLevel(550)
@@ -13998,6 +14060,23 @@ local function guiMisc()
             CreateTooltip(underName, L["Tooltip_Guild_Name_Anchor_Under_Name"])
             local underNameNoMove = CreateCheckbox("guildNameUnderNameNoMove", L["Dont_Move_Name"], underName, nil, BBP.ToggleUnderNameHooks)
             underNameNoMove:SetPoint("TOPLEFT", underName, "BOTTOMLEFT", 15, pixelsBetweenBoxes)
+            local alignLabel = guildNameOptionsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            alignLabel:SetPoint("TOPLEFT", underNameNoMove, "BOTTOMLEFT", -11, -14)
+            alignLabel:SetText(L["Guild_Name_Align"])
+            local alignDropdown = CreateFrame("DropdownButton", nil, guildNameOptionsFrame, "WowStyle1DropdownTemplate")
+            alignDropdown:SetPoint("LEFT", alignLabel, "RIGHT", 6, 0)
+            alignDropdown:SetWidth(110)
+            alignDropdown:SetupMenu(function(owner, rootDescription)
+                local function IsSelected(value) return (BetterBlizzPlatesDB.guildNameAlign or "CENTER") == value end
+                local function SetSelected(value)
+                    BetterBlizzPlatesDB.guildNameAlign = value
+                    BBP.needsUpdate = true
+                    BBP.RefreshAllNameplates()
+                end
+                rootDescription:CreateRadio(L["Align_Left"], IsSelected, SetSelected, "LEFT")
+                rootDescription:CreateRadio(L["Align_Center"], IsSelected, SetSelected, "CENTER")
+                rootDescription:CreateRadio(L["Align_Right"], IsSelected, SetSelected, "RIGHT")
+            end)
             local function UpdateUnderNameState()
                 if underName:GetChecked() then
                     EnableElement(underNameNoMove)
@@ -14414,6 +14493,17 @@ local function guiMisc()
     local hpHeightFriendlyReset = CreateResetButton(hpHeightFriendly, "hpHeightFriendly", guiMisc)
     CreateTooltipTwo(hpHeightFriendlyReset, L["Reset_To_Default"], L["Tooltip_Reset_To_Default_Desc"])
 
+    -- Opens a small popup with Target / Focus / Non-Target overrides
+    local hpHeightOverridesButton = CreateFrame("Button", nil, guiMisc, "UIPanelButtonTemplate")
+    hpHeightOverridesButton:SetText(L["Target_Focus_Short"])
+    hpHeightOverridesButton:SetHeight(22)
+    hpHeightOverridesButton:SetWidth(math.max(60, hpHeightOverridesButton:GetFontString():GetStringWidth() + 22))
+    hpHeightOverridesButton:SetScale(0.85)
+    hpHeightOverridesButton:SetPoint("LEFT", hpHeightFriendlyReset, "RIGHT", 4, 0)
+    hpHeightOverridesButton:SetScript("OnClick", function(self) BBP.OpenHpHeightOverrideOptions(self) end)
+    CreateTooltipTwo(hpHeightOverridesButton, L["Target_Focus_Heights"], L["Tooltip_Target_Focus_Heights_Desc"])
+    if not BetterBlizzPlatesDB.changeHealthbarHeight then DisableElement(hpHeightOverridesButton) end
+
     CreateGuiFontSection(guiMisc, hpHeightFriendly)
 
     -- local hpHeightSelf = CreateSlider(changeHealthbarHeight, "Personal Height", 1, 35, 0.1, "hpHeightSelf")
@@ -14433,11 +14523,14 @@ local function guiMisc()
             BBP.HookHealthbarHeight()
             EnableElement(hpHeightEnemy)
             EnableElement(hpHeightFriendly)
+            EnableElement(hpHeightOverridesButton)
             -- EnableElement(hpHeightSelf)
             -- EnableElement(hpHeightSelfMana)
         else
             DisableElement(hpHeightEnemy)
             DisableElement(hpHeightFriendly)
+            DisableElement(hpHeightOverridesButton)
+            if BBP.hpHeightOverrides then BBP.hpHeightOverrides:Hide() end
             -- DisableElement(hpHeightSelf)
             -- DisableElement(hpHeightSelfMana)
         end

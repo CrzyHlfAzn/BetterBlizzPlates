@@ -12985,7 +12985,7 @@ local function guiMisc()
         if not guildNameOptionsFrame then
             guildNameOptionsFrame = CreateFrame("Frame", "BBPGuildNameOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
             SetPopupOwner(guildNameOptionsFrame, owner)
-            guildNameOptionsFrame:SetSize(250, 370)
+            guildNameOptionsFrame:SetSize(250, 395)
             guildNameOptionsFrame:SetPoint("CENTER")
             guildNameOptionsFrame:SetFrameStrata("FULLSCREEN_DIALOG")
             guildNameOptionsFrame:SetFrameLevel(550)
@@ -13077,6 +13077,23 @@ local function guiMisc()
             CreateTooltip(underName, L["Tooltip_Guild_Name_Anchor_Under_Name"])
             local underNameNoMove = CreateCheckbox("guildNameUnderNameNoMove", L["Dont_Move_Name"], underName, nil, BBP.ToggleUnderNameHooks)
             underNameNoMove:SetPoint("TOPLEFT", underName, "BOTTOMLEFT", 15, pixelsBetweenBoxes)
+            local alignLabel = guildNameOptionsFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            alignLabel:SetPoint("TOPLEFT", underNameNoMove, "BOTTOMLEFT", -11, -14)
+            alignLabel:SetText(L["Guild_Name_Align"])
+            local alignDropdown = CreateFrame("DropdownButton", nil, guildNameOptionsFrame, "WowStyle1DropdownTemplate")
+            alignDropdown:SetPoint("LEFT", alignLabel, "RIGHT", 6, 0)
+            alignDropdown:SetWidth(110)
+            alignDropdown:SetupMenu(function(owner, rootDescription)
+                local function IsSelected(value) return (BetterBlizzPlatesDB.guildNameAlign or "CENTER") == value end
+                local function SetSelected(value)
+                    BetterBlizzPlatesDB.guildNameAlign = value
+                    BBP.needsUpdate = true
+                    BBP.RefreshAllNameplates()
+                end
+                rootDescription:CreateRadio(L["Align_Left"], IsSelected, SetSelected, "LEFT")
+                rootDescription:CreateRadio(L["Align_Center"], IsSelected, SetSelected, "CENTER")
+                rootDescription:CreateRadio(L["Align_Right"], IsSelected, SetSelected, "RIGHT")
+            end)
             local function UpdateUnderNameState()
                 if underName:GetChecked() then
                     EnableElement(underNameNoMove)

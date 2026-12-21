@@ -247,6 +247,7 @@ local defaultSettings = {
     guildNameNoBrackets = false,
     guildNameUnderName = false,
     guildNameUnderNameNoMove = false,
+    guildNameAlign = "CENTER",
     guildNameOutline = "OUTLINE",
     useCustomTextureForFriendly = true,
     -- Nameplate Border

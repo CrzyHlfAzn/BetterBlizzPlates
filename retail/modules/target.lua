@@ -1047,6 +1047,7 @@ PlayerTargetChanged:SetScript("OnEvent", function(self, event)
     end
 
     if db.enableNpNonTargetAlpha then NameplateTargetAlphaAllNps() end
+    if db.changeHealthbarHeight and BBP.UpdateAllHealthBarHeights then BBP.UpdateAllHealthBarHeights() end
 end)
 
 
@@ -1133,6 +1134,7 @@ PlayerFocusChanged:SetScript("OnEvent", function(self, event)
         BBP.previousFocusNameplate = frame
     end
     if BetterBlizzPlatesDB.enableNpNonTargetAlpha and BetterBlizzPlatesDB.enableNpNonFocusAlpha then NameplateTargetAlphaAllNps() end
+    if BetterBlizzPlatesDB.changeHealthbarHeight and BBP.UpdateAllHealthBarHeights then BBP.UpdateAllHealthBarHeights() end
 end)
 
 

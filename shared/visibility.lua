@@ -288,12 +288,48 @@ function BBP.HideUnderText(frame, source)
     BBP.SetNameShift(frame, source, 0)
 end
 
+-- Horizontal distance from the name region's left edge to where the name text really starts
+local function NameTextLeftOffset(name)
+    local ok, offset = pcall(function()
+        local justify = name:GetJustifyH()
+        if justify == "LEFT" then return 0 end
+        local gap = name:GetWidth() - name:GetStringWidth()
+        if gap <= 0 then return 0 end
+        return justify == "RIGHT" and gap or gap / 2
+    end)
+    return (ok and type(offset) == "number") and offset or 0
+end
+
+-- Width of the name text (0 if it can't be read)
+local function NameTextWidth(name)
+    local ok, width = pcall(name.GetStringWidth, name)
+    return (ok and type(width) == "number") and width or 0
+end
+
 function BBP.PlaceUnderText(frame, source, barAnchor, underName, barHidden, shift)
     local spec = UNDER_TEXT[source]
     local text = frame[spec.key]
+    -- Guild name alignment: "LEFT", "CENTER" (default) or "RIGHT"
+    local align = "CENTER"
+    if source == "guild" then
+        local setting = BetterBlizzPlatesDB.guildNameAlign
+        if setting == "LEFT" or setting == "RIGHT" then align = setting end
+    end
     text:ClearAllPoints()
+    if source == "guild" then text:SetJustifyH(align) end
     if underName or barHidden then
-        text:SetPoint("TOP", frame.name, "BOTTOM", 0, spec.nameY)
+        -- Align against the name text itself, not the (wider) name region
+        if align == "LEFT" then
+            text:SetPoint("TOPLEFT", frame.name, "BOTTOMLEFT", NameTextLeftOffset(frame.name), spec.nameY)
+        elseif align == "RIGHT" then
+            text:SetPoint("TOPRIGHT", frame.name, "BOTTOMLEFT", NameTextLeftOffset(frame.name) + NameTextWidth(frame.name), spec.nameY)
+        else
+            text:SetPoint("TOP", frame.name, "BOTTOM", 0, spec.nameY)
+        end
+    elseif align == "LEFT" then
+        text:SetPoint("TOPLEFT", barAnchor, "BOTTOMLEFT", 0, spec.barY)
+    elseif align == "RIGHT" then
+        text:SetPoint("TOPRIGHT", barAnchor, "BOTTOMRIGHT", 0, spec.barY)
     else
         text:SetPoint("TOP", barAnchor, "BOTTOM", 0, spec.barY)
     end
@@ -320,7 +356,14 @@ function BBP.PlaceUnderText(frame, source, barAnchor, underName, barHidden, shif
     copy:SetScale(text:GetScale())
     copy:SetIgnoreParentScale(true)
     copy:ClearAllPoints()
-    copy:SetPoint("TOP", barAnchor, "BOTTOM", 0, spec.barY)
+    copy:SetJustifyH(align)
+    if align == "LEFT" then
+        copy:SetPoint("TOPLEFT", barAnchor, "BOTTOMLEFT", 0, spec.barY)
+    elseif align == "RIGHT" then
+        copy:SetPoint("TOPRIGHT", barAnchor, "BOTTOMRIGHT", 0, spec.barY)
+    else
+        copy:SetPoint("TOP", barAnchor, "BOTTOM", 0, spec.barY)
+    end
     copy:Show()
     ApplyUnderTextAlpha(frame, text)
 end
